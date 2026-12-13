@@ -1,0 +1,29 @@
+<!DOCTYPE html>
+<html>
+    <head>
+        <meta charset="UTF-8">
+        <title>RustyWebMXL</title>
+    </head>
+    <body>
+        <button id="play">Play</button>
+
+        <div id="score"></div>
+
+        <script type="module">
+            import init,
+            {
+                MusicEngine
+            }
+            from "./pkg/rusty_web_mxl.js";
+
+            await init();
+
+            const xml = await fetch("./static/example.musicxml").then(r => r.text());
+            const engine = new MusicEngine(xml);
+
+            document.getElementById("score").innerHTML = engine.render_svg();
+
+            document.getElementById("play").onclick = () => engine.play();
+        </script>
+    </body>
+</html>
