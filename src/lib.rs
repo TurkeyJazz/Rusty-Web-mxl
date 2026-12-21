@@ -1,48 +1,42 @@
-mod model;
-mod parser;
-mod renderer;
-mod player;
-
-use std::string::FromUtf8Error;
+pub mod model;
+pub mod musicxml;
+pub mod layout;
+pub mod render;
 
 use wasm_bindgen::prelude::*;
-
-use parser::*;
-use renderer::*;
-use player::*;
+use model::Score;
 
 #[wasm_bindgen]
-pub struct MusicEngine {
-    score: model::Score,
+pub struct RustyWebMxl {
+    score: Score
 }
 
 #[wasm_bindgen]
-impl MusicEngine {
+impl RustyWebMxl {
     #[wasm_bindgen(constructor)]
-    pub fn new(xml: &str) -> MusicEngine {
+    pub fn new(xml: &str) -> RustyWebMxl {
         console_error_panic_hook::set_once();
 
-        MusicEngine { 
-            score: parse_musicxml(xml),
+        RustyWebMxl {
+            score: musicxml::parse(xml)
         }
     }
 
-    pub fn render_svg(
-        &self
-    ) -> String {
-        render_svg(&self.score)
+    pub fn render_svg(&self) -> String {
+        let positioned = layout::layout_score(&self.score);
+        
+        render::render(&self.score, &positioned)
     }
 
-    pub fn play(
-        &self
-    ) {
-        for measure in &self.score.measures {
-            for note in &measure.notes {
-                let midi = note_to_midi(&note.step, note.octave);
-                let freq = midi_to_freq(midi);
+    pub fn measure_count(&self) -> usize {
+        self.score.measures.len()
+    }
 
-                play_note(freq);
-            }
-        }
+    pub fn note_count(&self) -> usize {
+        self.score.measures.iter().map(|m| m.notes.len()).sum()
+    }
+
+    pub fn page_count(&self) -> usize {
+        layout::layout_score(&self.score).pages.len()
     }
 }

@@ -1,29 +1,60 @@
 <!DOCTYPE html>
-<html>
-    <head>
-        <meta charset="UTF-8">
-        <title>RustyWebMXL</title>
-    </head>
-    <body>
-        <button id="play">Play</button>
-
-        <div id="score"></div>
-
-        <script type="module">
-            import init,
-            {
-                MusicEngine
-            }
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>rustywebxml test</title>
+    <style>
+        body { margin: 0; font: 16px system-ui, sans-serif; background: #e4e6ea; color: #1b1b1b; }
+        header { padding: 14px 18px; background: #fff; border-bottom: 1px solid #aaa; display:flex; flex-wrap:wrap; align-items:center; gap:12px; }
+        h1 { font-size: 1.1rem; margin: 0 14px 0 0; }
+        #status { font-size: .9rem; }
+        #score { padding: 10px; }
+        .hint { padding: 0 18px; }
+    </style>
+</head>
+<body>
+    <header>
+        <h1>RustyWebXML Viewer</h1>
+        <label>Open .musicxml or .xml <input id="file" type="file" accept=".musicxml,.xml,text/xml,application/xml"></label>
+        <button id="sample" type="button">Load sample</button>
+        <span id="status" role="status" aria-live="polite">Initializing...</span>
+    </header>
+    <main><div id="score"></div></main>
+    <script type="module">
+        import init, {RustyWebMxl} 
             from "./pkg/rusty_web_mxl.js";
-
-            await init();
-
-            const xml = await fetch("./static/example.musicxml").then(r => r.text());
-            const engine = new MusicEngine(xml);
-
-            document.getElementById("score").innerHTML = engine.render_svg();
-
-            document.getElementById("play").onclick = () => engine.play();
-        </script>
-    </body>
+        const status = document.getElementById('status');
+        const score = document.getElementById('score');
+        const sample = `<?xml version="1.0"?>
+        <score-partwise version="4.0">
+        <movement-title>First Score Preview</movement-title>
+        <part-list><score-part id="P1"><part-name>Piano</part-name></score-part></part-list>
+        <part id="P1">
+        ${Array.from({length: 32}, (_,i) => `<measure number="${i + 1}">${['C','E','G','C'].map((step,j) => `<note><pitch><step>${step}</step><octave>${j === 3 ? 5 : 4}</octave></pitch><duration>1</duration><type>quarter</type></note>`).join('')}</measure>`).join('')}
+        </part></score-partwise>`;
+        let ready = false;
+        function display(xml) {
+        if (!ready) { status.textContent = 'WASM not initialized'; return; }
+            try {
+                const engine = new RustyWebMxl(xml);
+                score.innerHTML = engine.render_svg();
+                status.textContent = 'Score rendered';
+        } catch (err) { score.textContent = ''; status.textContent = 'Render error: ' + err.message; console.error(err); }
+    }
+    document.getElementById('file').addEventListener('change', async (event) => {
+        const file = event.target.files?.[0];
+        if (file) display(await file.text());
+    });
+    document.getElementById('sample').addEventListener('click', () => display(sample));
+    try {
+        await init();
+        ready = true;
+        display(sample);
+    } catch (err) {
+        status.textContent = 'WASM load failed. Run wasm-pack build --target web and serve this folder over HTTP.';
+        console.error(err);
+    }
+    </script>
+</body>
 </html>
