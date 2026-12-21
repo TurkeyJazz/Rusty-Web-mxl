@@ -23,6 +23,9 @@ pub fn parse(xml: &str) -> Score {
     let mut current_step = String::new();
     let mut current_octave = 4;
     let mut current_alter = 0;
+    let mut current_note_value = NoteValue::Quarter;
+    let mut current_dots: u8 = 0;
+    let mut inside_note = false;
 
     loop {
         match reader.read_event_into(&mut buf) {
@@ -80,6 +83,27 @@ pub fn parse(xml: &str) -> Score {
                         }
                     }
 
+                    b"note" => {
+                        inside_note = true;
+                        current_note_value = NoteValue::Quarter;
+                        current_dots = 0;
+                        current_alter = 0;
+                        current_step.clear();
+                        current_octave = 4;
+                    }
+
+                    b"dot" if inside_note => {
+                        current_dots = current_dots.saturating_add(1);
+                    }
+
+                    b"type" if inside_note => {
+                        if let Ok(Event::Text(t)) = reader.read_event_into(&mut buf) {
+                            let value = String::from_utf8_lossy(t.as_ref());
+
+                            current_note_value = parse_note_value(&value);
+                        }
+                    }
+
                     _ => {}
                 }
             }
@@ -88,8 +112,11 @@ pub fn parse(xml: &str) -> Score {
                 match e.name().as_ref() {
                     b"note" =>  {
                         let pitch = build_pitch(&current_step, current_octave, current_alter);
-                        current_measure.notes.push(build_note(pitch));
-                        current_alter = 0;
+                        let duration = Duration {value: current_note_value.clone(), dots: current_dots};
+                        let note = build_note(pitch, duration);
+
+                        current_measure.notes.push(note);
+                        inside_note = false;
                     }
 
                     b"measure" => {
@@ -99,6 +126,12 @@ pub fn parse(xml: &str) -> Score {
                     }
 
                     _ => {}
+                }
+            }
+
+            Ok(Event::Empty(ref e)) => {
+                if inside_note && e.name().as_ref() == b"dot" {
+                    current_dots = current_dots.saturating_add(1);
                 }
             }
 
