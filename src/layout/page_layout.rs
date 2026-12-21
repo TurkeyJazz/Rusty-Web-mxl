@@ -132,7 +132,10 @@ pub fn layout_score_with_config(score: &Score, cfg: LayoutConfig) -> Result<Layo
                 positioned.push(PositionedMeasure {measure_index: index, x, staff_y, width, page_index, system_index: local_system_index, notes});
                 x += width;
             }
-            page.systems.push(SystemLayout {x: cfg.margin_left, staff_y, width: x - cfg.margin_left, measures: positioned});
+            let system_right = positioned.last().map(|measure| measure.barline_x()).unwrap_or(cfg.margin_left);
+            let system_width = system_right - cfg.margin_left;
+
+            page.systems.push(SystemLayout {x: cfg.margin_left, staff_y, width: system_width, measures: positioned});
         }
         pages.push(page);
     }
